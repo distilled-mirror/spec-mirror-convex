@@ -1182,7 +1182,7 @@
           "Imports"
         ],
         "summary": "Create an import job",
-        "description": "Send multipart form data to upload a whole file in one request. The entire\nmultipart request body is limited to 64 MiB by default. For larger files,\ncreate the job with JSON and upload the file in parts.",
+        "description": "Send multipart form data to upload a whole file in one request. The entire\nmultipart request body is limited to 64 MiB by default. For larger files,\ncreate the job with JSON and upload the file in parts.\n\nBy default, an import job more than 7 days old is marked failed if it is\nstill uploading, awaiting confirmation, or starting preparation or\nexecution.",
         "operationId": "create_import",
         "requestBody": {
           "content": {
@@ -1211,18 +1211,14 @@
                     "$ref": "#/components/schemas/ImportFormatArg"
                   },
                   "mode": {
-                    "oneOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "append",
-                          "replace",
-                          "replaceAll",
-                          "requireEmpty"
-                        ]
-                      }
-                    ],
-                    "default": "requireEmpty"
+                    "type": "string",
+                    "default": "requireEmpty",
+                    "enum": [
+                      "append",
+                      "replace",
+                      "replaceAll",
+                      "requireEmpty"
+                    ]
                   }
                 }
               }
@@ -1239,18 +1235,14 @@
                     "$ref": "#/components/schemas/ImportFormatArg"
                   },
                   "mode": {
-                    "oneOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "append",
-                          "replace",
-                          "replaceAll",
-                          "requireEmpty"
-                        ]
-                      }
-                    ],
-                    "default": "requireEmpty"
+                    "type": "string",
+                    "default": "requireEmpty",
+                    "enum": [
+                      "append",
+                      "replace",
+                      "replaceAll",
+                      "requireEmpty"
+                    ]
                   },
                   "tableName": {
                     "type": "string",
@@ -1298,6 +1290,168 @@
           },
           "413": {
             "description": "Request body exceeds the gateway upload limit"
+          }
+        },
+        "security": [
+          {
+            "Deploy Key": []
+          },
+          {
+            "OAuth Team Token": []
+          },
+          {
+            "Team Token": []
+          },
+          {
+            "OAuth Project Token": []
+          }
+        ]
+      }
+    },
+    "/imports/{id}/parts/{number}": {
+      "put": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Upload or replace a part of an import",
+        "description": "Different part numbers can upload in parallel. Wait for the response before\nsending another request for the same part number.",
+        "operationId": "upload_import_part",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Import job ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "description": "Part number",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 10000,
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Raw part bytes, up to 64 MiB",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "400": {
+            "description": "Invalid part number, unreadable or oversized part"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Import job not found"
+          },
+          "409": {
+            "description": "Import job is not uploading"
+          },
+          "413": {
+            "description": "Request body exceeds the gateway upload limit"
+          }
+        },
+        "security": [
+          {
+            "Deploy Key": []
+          },
+          {
+            "OAuth Team Token": []
+          },
+          {
+            "Team Token": []
+          },
+          {
+            "OAuth Project Token": []
+          }
+        ]
+      }
+    },
+    "/imports/{id}/complete_upload": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Complete an import upload and start preparation",
+        "description": "Upload exactly parts 1 through `partCount` before completing. Each part\nmay be up to 64 MiB, and every part except the last must be at least 5 MiB.",
+        "operationId": "complete_import_upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Import job ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "partCount",
+                  "totalBytes"
+                ],
+                "properties": {
+                  "partCount": {
+                    "type": "integer",
+                    "format": "int32",
+                    "maximum": 10000,
+                    "minimum": 1
+                  },
+                  "totalBytes": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Combined size of all parts in bytes.",
+                    "minimum": 0
+                  }
+                },
+                "examples": [
+                  {
+                    "partCount": 1,
+                    "totalBytes": 1024
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Upload completed or job already left the uploading state"
+          },
+          "400": {
+            "description": "Invalid request body, part count, or uploaded parts"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Import job not found"
           }
         },
         "security": [
@@ -1464,162 +1618,6 @@
         ]
       }
     },
-    "/imports/{id}/parts/{number}": {
-      "put": {
-        "tags": [
-          "Imports"
-        ],
-        "summary": "Upload or replace a part of an import",
-        "description": "Different part numbers can upload in parallel. Wait for the response before\nsending another request for the same part number.",
-        "operationId": "upload_import_part",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Import job ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "number",
-            "in": "path",
-            "description": "Part number",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "maximum": 10000,
-              "minimum": 1
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "Raw part bytes, up to 64 MiB",
-          "content": {
-            "application/octet-stream": {
-              "schema": {
-                "type": "string",
-                "format": "binary"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "400": {
-            "description": "Invalid part number, unreadable or oversized part"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Import job not found"
-          },
-          "409": {
-            "description": "Import job is not uploading"
-          },
-          "413": {
-            "description": "Request body exceeds the gateway upload limit"
-          }
-        },
-        "security": [
-          {
-            "Deploy Key": []
-          },
-          {
-            "OAuth Team Token": []
-          },
-          {
-            "Team Token": []
-          },
-          {
-            "OAuth Project Token": []
-          }
-        ]
-      }
-    },
-    "/imports/{id}/complete_upload": {
-      "post": {
-        "tags": [
-          "Imports"
-        ],
-        "summary": "Complete an import upload and start preparation",
-        "description": "Upload exactly parts 1 through `partCount` before completing. Each part\nmay be up to 64 MiB, and every part except the last must be at least 5 MiB.",
-        "operationId": "complete_import_upload",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Import job ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "partCount",
-                  "totalBytes"
-                ],
-                "properties": {
-                  "partCount": {
-                    "type": "integer",
-                    "format": "int32",
-                    "maximum": 10000,
-                    "minimum": 1
-                  },
-                  "totalBytes": {
-                    "type": "integer",
-                    "format": "int64",
-                    "description": "Combined size of all parts in bytes.",
-                    "minimum": 0
-                  }
-                }
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Upload completed or job already left the uploading state"
-          },
-          "400": {
-            "description": "Invalid request body, part count, or uploaded parts"
-          },
-          "403": {
-            "description": "Permission denied"
-          },
-          "404": {
-            "description": "Import job not found"
-          }
-        },
-        "security": [
-          {
-            "Deploy Key": []
-          },
-          {
-            "OAuth Team Token": []
-          },
-          {
-            "Team Token": []
-          },
-          {
-            "OAuth Project Token": []
-          }
-        ]
-      }
-    },
     "/backups": {
       "get": {
         "tags": [
@@ -1744,13 +1742,230 @@
             "OAuth Project Token": []
           }
         ]
+      },
+      "delete": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Delete a completed cloud backup",
+        "description": "Requires `deployment:backups:delete`.",
+        "operationId": "delete_backup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Backup ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Backup deleted"
+          },
+          "400": {
+            "description": "Invalid backup ID or backup is not complete"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Backup not found"
+          }
+        },
+        "security": [
+          {
+            "Deploy Key": []
+          },
+          {
+            "OAuth Team Token": []
+          },
+          {
+            "Team Token": []
+          },
+          {
+            "OAuth Project Token": []
+          }
+        ]
+      }
+    },
+    "/backups/request": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Request a cloud backup",
+        "description": "Requires `deployment:backups:create`.",
+        "operationId": "request_cloud_backup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "includeStorage": {
+                        "type": "boolean",
+                        "description": "Whether to include file storage.",
+                        "default": true
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BadJsonBody, ExportInProgress, MaxCloudBackupsReached, or ExportFileStorageTooLarge"
+          },
+          "403": {
+            "description": "Permission denied or cloud backup entitlement unavailable"
+          }
+        },
+        "security": [
+          {
+            "Deploy Key": []
+          },
+          {
+            "OAuth Team Token": []
+          },
+          {
+            "Team Token": []
+          },
+          {
+            "OAuth Project Token": []
+          }
+        ]
+      }
+    },
+    "/backups/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Cancel a cloud backup",
+        "description": "Requires `deployment:backups:delete`.",
+        "operationId": "cancel_backup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Backup ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Backup canceled"
+          },
+          "400": {
+            "description": "Invalid backup ID"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Backup not found"
+          }
+        },
+        "security": [
+          {
+            "Deploy Key": []
+          },
+          {
+            "OAuth Team Token": []
+          },
+          {
+            "Team Token": []
+          },
+          {
+            "OAuth Project Token": []
+          }
+        ]
+      }
+    },
+    "/backups/{id}/download": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Download a cloud backup",
+        "description": "Streams the ZIP file for a completed, unexpired backup. Requires\n`deployment:backups:download`.",
+        "operationId": "download_backup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Backup ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Backup ZIP",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid backup ID, backup is not complete, or backup has expired"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Backup not found"
+          }
+        },
+        "security": [
+          {
+            "Deploy Key": []
+          },
+          {
+            "OAuth Team Token": []
+          },
+          {
+            "Team Token": []
+          },
+          {
+            "OAuth Project Token": []
+          }
+        ]
       }
     },
     "/backups/schedule": {
       "get": {
         "tags": [
-          "Backups",
-          "alpha"
+          "Backups"
         ],
         "summary": "Get the deployment's backup schedule",
         "description": "Returns null when no schedule is configured.\nRequires `deployment:backups:view`.",
@@ -1794,8 +2009,7 @@
       },
       "put": {
         "tags": [
-          "Backups",
-          "alpha"
+          "Backups"
         ],
         "summary": "Set the deployment's backup schedule",
         "description": "Creates or replaces the deployment's single schedule. Requires\n`deployment:backups:configurePeriodic`.",
@@ -1937,8 +2151,7 @@
       },
       "delete": {
         "tags": [
-          "Backups",
-          "alpha"
+          "Backups"
         ],
         "summary": "Disable the deployment's backup schedule",
         "description": "Requires `deployment:backups:disablePeriodic`.",
@@ -4059,6 +4272,7 @@
         "oneOf": [
           {
             "type": "object",
+            "title": "Uploading",
             "required": [
               "state"
             ],
@@ -4073,6 +4287,7 @@
           },
           {
             "type": "object",
+            "title": "Preparing",
             "required": [
               "state"
             ],
@@ -4087,6 +4302,7 @@
           },
           {
             "type": "object",
+            "title": "Awaiting confirmation",
             "required": [
               "state"
             ],
@@ -4104,6 +4320,7 @@
           },
           {
             "type": "object",
+            "title": "Running",
             "required": [
               "progress",
               "state"
@@ -4122,6 +4339,7 @@
           },
           {
             "type": "object",
+            "title": "Completed",
             "required": [
               "result",
               "state"
@@ -4140,6 +4358,7 @@
           },
           {
             "type": "object",
+            "title": "Failed",
             "required": [
               "error",
               "state"
