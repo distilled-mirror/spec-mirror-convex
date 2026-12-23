@@ -1634,7 +1634,7 @@
           "Backups"
         ],
         "summary": "List backups",
-        "description": "Backups are returned newest first. Completed backups are visible until\nthey expire. Failed and canceled backups are visible for 30 days by default.\nRequires `deployment:backups:view`.",
+        "description": "Backups are returned newest first. Completed backups are visible until\nthey expire. Failed and canceled backups are visible for 30 days.\nRequires `deployment:backups:view`.",
         "operationId": "list_backups",
         "parameters": [
           {
@@ -1704,7 +1704,7 @@
         "tags": [
           "Backups"
         ],
-        "summary": "Get a backup",
+        "summary": "Get backup",
         "description": "Requires `deployment:backups:view`.",
         "operationId": "get_backup",
         "parameters": [
@@ -1758,8 +1758,8 @@
         "tags": [
           "Backups"
         ],
-        "summary": "Delete a completed backup",
-        "description": "Requires `deployment:backups:delete`.",
+        "summary": "Delete backup",
+        "description": "Only completed backups can be deleted.\nRequires `deployment:backups:delete`.",
         "operationId": "delete_backup",
         "parameters": [
           {
@@ -1807,8 +1807,8 @@
         "tags": [
           "Backups"
         ],
-        "summary": "Request a backup",
-        "description": "Requires `deployment:backups:create`.",
+        "summary": "Request backup",
+        "description": "Save `id` from the `requested` response and poll\n[Get backup](/deployment-api/get-backup) or\n[List backups](/deployment-api/list-backups).\n\n- `requested` → `inProgress` when Convex starts creating the backup.\n- `requested` or `inProgress` → `failed` if included file storage exceeds\n  the export limit, or → `canceled` via [Cancel\n  backup](/deployment-api/cancel-backup).\n- `inProgress` → `complete` when the ZIP is ready.\n  [Download](/deployment-api/download-backup) or\n  [restore](/deployment-api/restore-backup) before `expirationTime`, or\n  [delete](/deployment-api/delete-backup) to expire it early.\n\nGet and List hide completed backups at `expirationTime` and failed or\ncanceled backups 30 days after they end.\n[Scheduled backups](/deployment-api/set-backup-schedule) follow the same\nflow.\n\nRequires `deployment:backups:create`.",
         "operationId": "request_backup",
         "requestBody": {
           "content": {
@@ -1872,7 +1872,7 @@
         "tags": [
           "Backups"
         ],
-        "summary": "Cancel a backup",
+        "summary": "Cancel backup",
         "description": "Requires `deployment:backups:delete`.",
         "operationId": "cancel_backup",
         "parameters": [
@@ -1921,7 +1921,7 @@
         "tags": [
           "Backups"
         ],
-        "summary": "Download a backup",
+        "summary": "Download backup",
         "description": "Streams the ZIP file for a completed, unexpired backup. Requires\n`deployment:backups:download`.",
         "operationId": "download_backup",
         "parameters": [
@@ -1978,7 +1978,7 @@
         "tags": [
           "Backups"
         ],
-        "summary": "Get the deployment's backup schedule",
+        "summary": "Get backup schedule",
         "description": "Returns null when no schedule is configured.\nRequires `deployment:backups:view`.",
         "operationId": "get_backup_schedule",
         "responses": {
@@ -2022,8 +2022,8 @@
         "tags": [
           "Backups"
         ],
-        "summary": "Set the deployment's backup schedule",
-        "description": "Creates or replaces the deployment's single schedule. Requires\n`deployment:backups:configurePeriodic`.",
+        "summary": "Set backup schedule",
+        "description": "Creates or replaces the deployment's single schedule. Requires\n`deployment:backups:configureSchedule`.",
         "operationId": "set_backup_schedule",
         "requestBody": {
           "content": {
@@ -2153,8 +2153,8 @@
         "tags": [
           "Backups"
         ],
-        "summary": "Disable the deployment's backup schedule",
-        "description": "Requires `deployment:backups:disablePeriodic`.",
+        "summary": "Disable backup schedule",
+        "description": "Requires `deployment:backups:disableSchedule`.",
         "operationId": "delete_backup_schedule",
         "responses": {
           "200": {
@@ -2185,8 +2185,8 @@
         "tags": [
           "Backups"
         ],
-        "summary": "Start restoring a backup",
-        "description": "Creates an import that replaces all tables once confirmed through the import\nAPI. Requires the `deployment:backups:import` permission.",
+        "summary": "Restore backup",
+        "description": "Creates an import that replaces all tables once confirmed through the import\nAPI. Requires `deployment:backups:import` on each deployment involved.\nRestoring from another deployment's backup also requires\n`deployment:backups:download` on that deployment.",
         "operationId": "restore_backup",
         "requestBody": {
           "content": {
@@ -2754,7 +2754,8 @@
           {
             "allOf": [
               {
-                "$ref": "#/components/schemas/RequestedBackup"
+                "$ref": "#/components/schemas/RequestedBackup",
+                "description": "Backup is queued and can be canceled."
               },
               {
                 "type": "object",
@@ -2771,12 +2772,14 @@
                 }
               }
             ],
-            "title": "requested"
+            "title": "requested",
+            "description": "Backup is queued and can be canceled."
           },
           {
             "allOf": [
               {
-                "$ref": "#/components/schemas/InProgressBackup"
+                "$ref": "#/components/schemas/InProgressBackup",
+                "description": "Convex is creating the backup, which can be canceled."
               },
               {
                 "type": "object",
@@ -2793,12 +2796,14 @@
                 }
               }
             ],
-            "title": "inProgress"
+            "title": "inProgress",
+            "description": "Convex is creating the backup, which can be canceled."
           },
           {
             "allOf": [
               {
-                "$ref": "#/components/schemas/CompleteBackup"
+                "$ref": "#/components/schemas/CompleteBackup",
+                "description": "Backup is ready to download or restore until `expirationTime`."
               },
               {
                 "type": "object",
@@ -2815,12 +2820,14 @@
                 }
               }
             ],
-            "title": "complete"
+            "title": "complete",
+            "description": "Backup is ready to download or restore until `expirationTime`."
           },
           {
             "allOf": [
               {
-                "$ref": "#/components/schemas/FailedBackup"
+                "$ref": "#/components/schemas/FailedBackup",
+                "description": "Backup failed and stays visible for 30 days after `failedTime`."
               },
               {
                 "type": "object",
@@ -2837,12 +2844,14 @@
                 }
               }
             ],
-            "title": "failed"
+            "title": "failed",
+            "description": "Backup failed and stays visible for 30 days after `failedTime`."
           },
           {
             "allOf": [
               {
-                "$ref": "#/components/schemas/CanceledBackup"
+                "$ref": "#/components/schemas/CanceledBackup",
+                "description": "Backup was canceled and stays visible for 30 days after `canceledTime`."
               },
               {
                 "type": "object",
@@ -2859,7 +2868,8 @@
                 }
               }
             ],
-            "title": "canceled"
+            "title": "canceled",
+            "description": "Backup was canceled and stays visible for 30 days after `canceledTime`."
           }
         ],
         "description": "A backup. All times are milliseconds since the Unix epoch."
@@ -3946,6 +3956,9 @@
               "change_system_stop_state",
               "clear_tables",
               "snapshot_import",
+              "request_snapshot_import",
+              "confirm_snapshot_import",
+              "cancel_snapshot_import",
               "delete_scheduled_jobs_table",
               "delete_tables",
               "delete_component",
